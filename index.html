@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<meta name="description" content="NoteForge for Android: fast local notes, checklists, folders, tags, search, and an encrypted app lock. By A.R.J.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>NoteForge</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#searchInput">Skip to search</a>
+<div id="app">
+  <div id="scrim" hidden></div>
+  <aside id="drawer" aria-label="Note views and menu" aria-hidden="true" inert>
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true"><img src="icon-192.png" alt="" width="44" height="44"></span>
+      <span class="brand-text"><strong>Note<em>Forge</em></strong><small>FORGE · A.R.J</small></span>
+      <button id="drawerClose" class="icon-btn" type="button" aria-label="Close menu">✕</button>
+    </div>
+    <button id="newNoteBtn" class="primary-btn wide" type="button">+ New note</button>
+    <nav id="viewNav" aria-label="Views"></nav>
+    <div class="drawer-section">
+      <div class="drawer-section-head"><h2>Folders</h2>
+        <button id="addFolderBtn" class="mini-btn" type="button">+ Folder</button></div>
+      <nav id="folderNav" aria-label="Folders"></nav>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-head"><h2>Tags</h2></div>
+      <nav id="tagNav" aria-label="Tags"></nav>
+    </div>
+    <div class="drawer-foot">
+      <button id="lockNowBtn" class="menu-btn" type="button" hidden>🔒&ensp;Lock now</button>
+      <button id="settingsBtn" class="menu-btn" type="button">⚙&ensp;Settings &amp; backup</button>
+      <button id="guideBtn" class="menu-btn" type="button">?&ensp;User guide</button>
+      <button id="aboutBtn" class="menu-btn" type="button">◆&ensp;About &amp; Pro</button>
+      <p class="foot-note">Android · Local only, no account<br>Your notes stay on this phone</p>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header id="topbar">
+      <button id="menuBtn" class="icon-btn" type="button" aria-label="Open menu">☰</button>
+      <div class="top-title">
+        <h1 id="viewTitle">NoteForge</h1>
+        <p id="viewSubtitle">All notes</p>
+      </div>
+      <button id="layoutBtn" class="icon-btn" type="button" aria-label="Switch to list layout">▦</button>
+    </header>
+    <div id="toolbar">
+      <label class="search-box">
+        <span aria-hidden="true">⌕</span>
+        <span class="sr-only">Search notes</span>
+        <input id="searchInput" type="search" lang="en" dir="auto" maxlength="200" placeholder="Search title, text, tags…" autocomplete="off">
+        <button id="searchClear" class="icon-btn small" type="button" aria-label="Clear search" hidden>✕</button>
+      </label>
+      <label class="sort-box"><span class="sr-only">Sort notes</span>
+        <select id="sortSelect" aria-label="Sort notes">
+          <option value="updated">Last edited</option>
+          <option value="created">Date created</option>
+          <option value="title">Title A–Z</option>
+        </select>
+      </label>
+    </div>
+    <div id="filterBar" hidden></div>
+    <section id="notes" aria-label="Notes"></section>
+    <button id="fab" type="button" aria-label="New note"><span aria-hidden="true">＋</span><span>Note</span></button>
+  </main>
+
+  <section id="editor" hidden aria-label="Note editor">
+    <header id="editorBar">
+      <button id="editorBack" class="icon-btn" type="button" aria-label="Back to notes">←</button>
+      <p id="editorMeta"></p>
+      <button id="editorPin" class="icon-btn" type="button" aria-label="Pin note" aria-pressed="false">📌</button>
+      <button id="editorPreview" class="mini-btn" type="button">Preview</button>
+      <button id="editorMenu" class="icon-btn" type="button" aria-label="Note options">⋮</button>
+    </header>
+    <div id="editorScroll">
+      <label class="sr-only" for="noteTitle">Note title</label>
+      <input id="noteTitle" lang="en" dir="auto" maxlength="200" placeholder="Title" autocomplete="off">
+      <div id="formatBar" role="toolbar" aria-label="Formatting">
+        <button type="button" data-format="heading" aria-label="Heading">H</button>
+        <button type="button" data-format="bold" aria-label="Bold"><strong>B</strong></button>
+        <button type="button" data-format="italic" aria-label="Italic"><em>I</em></button>
+        <button type="button" data-format="strike" aria-label="Strikethrough"><del>S</del></button>
+        <button type="button" data-format="bullet" aria-label="Bulleted list">•≡</button>
+        <button type="button" data-format="numbered" aria-label="Numbered list">1≡</button>
+        <button type="button" data-format="check" aria-label="Checklist line">☑</button>
+        <button type="button" data-format="quote" aria-label="Quote">❝</button>
+        <button type="button" data-format="code" aria-label="Inline code">&lt;/&gt;</button>
+      </div>
+      <label class="sr-only" for="noteBody">Note text</label>
+      <textarea id="noteBody" lang="en" dir="auto" maxlength="200000"
+        placeholder="Write your note… Markdown works: **bold**, ## heading, - list"></textarea>
+      <div id="notePreview" class="markdown" hidden></div>
+      <section id="checklistSection" aria-label="Checklist">
+        <div class="check-head"><h2>Checklist</h2><span id="checkProgress"></span></div>
+        <div id="checkItems"></div>
+        <form id="checkAddForm" autocomplete="off">
+          <label class="sr-only" for="checkAddInput">New checklist item</label>
+          <input id="checkAddInput" lang="en" dir="auto" maxlength="500" placeholder="Add checklist item…">
+          <button class="primary-btn" type="submit">Add</button>
+        </form>
+      </section>
+      <div id="editorFields">
+        <label class="field"><span>Folder</span>
+          <select id="noteFolder"></select></label>
+        <label class="field"><span>Tags (comma separated)</span>
+          <input id="noteTags" lang="en" dir="auto" placeholder="work, ideas" autocomplete="off"></label>
+        <div class="field"><span>Color</span><div id="colorRow" role="radiogroup" aria-label="Note color"></div></div>
+      </div>
+      <p id="editorFoot"></p>
+    </div>
+  </section>
+</div>
+
+<div id="lockOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lock-orb orb-a" aria-hidden="true"></div><div class="lock-orb orb-b" aria-hidden="true"></div>
+  <div class="lock-card">
+    <div class="lock-badge" aria-hidden="true"><span class="lock-ring"></span><span class="lock-shackle"></span><span class="lock-body">◆</span></div>
+    <h2 id="lockTitle">NoteForge is locked</h2>
+    <p id="lockSubtitle">Enter your PIN to unlock your notes.</p>
+    <div id="lockDots" aria-hidden="true"></div>
+    <form id="lockForm" autocomplete="off">
+      <label class="sr-only" for="lockSecret">PIN or password</label>
+      <input id="lockSecret" lang="en" dir="ltr" autocomplete="current-password" placeholder="PIN">
+      <button id="lockUnlockBtn" class="primary-btn wide" type="submit">Unlock</button>
+    </form>
+    <div id="lockKeypad" aria-label="PIN keypad"></div>
+    <p id="lockError" role="alert"></p>
+    <button id="lockForgotBtn" class="lock-forgot" type="button">Forgot it? Erase locked data</button>
+  </div>
+</div>
+<div id="sheetRoot"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input id="importInput" type="file" hidden accept=".json,application/json">
+<script src="core.js"></script>
+<script src="guide.js"></script>
+<script src="locale-en.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

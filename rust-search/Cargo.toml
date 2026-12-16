@@ -1,0 +1,13 @@
+[package]
+name = "noteforge-search"
+version = "1.0.0"
+edition = "2021"
+license = "LicenseRef-A.R.J-Proprietary"
+description = "NoteForge full-text search prototype by A.R.J (benchmark only; not shipped in the APK unless it wins)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true

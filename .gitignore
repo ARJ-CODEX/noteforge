@@ -1,0 +1,3 @@
+rust-search/target/
+android/build/
+*.idsig

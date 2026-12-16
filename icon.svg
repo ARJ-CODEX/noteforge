@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="NoteForge icon">
+  <!-- NoteForge by A.R.J. Clean flat 2D; transparent outside the frame. -->
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#222230"/><stop offset="1" stop-color="#07070b"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d365"/><stop offset="1" stop-color="#c9931c"/>
+    </linearGradient>
+  </defs>
+  <rect x="92" y="92" width="840" height="840" rx="300" fill="url(#frame)"/>
+  <rect x="116" y="116" width="792" height="792" rx="278" fill="none" stroke="#e8b73a" stroke-opacity=".65" stroke-width="7"/>
+  <path d="M896 640 A384 384 0 0 1 640 896" fill="none" stroke="#e01e2b" stroke-width="15" stroke-linecap="round"/>
+  <rect x="306" y="262" width="412" height="500" rx="44" fill="url(#page)"/>
+  <path d="M306 306 a44 44 0 0 1 44-44 h36 v500 h-36 a44 44 0 0 1-44-44 z" fill="#1a1a24"/>
+  <g fill="none" stroke="#e8b73a" stroke-width="12">
+    <circle cx="346" cy="342" r="24"/><circle cx="346" cy="512" r="24"/><circle cx="346" cy="682" r="24"/>
+  </g>
+  <polygon points="718,366 614,262 718,262" fill="#1a1a24"/>
+  <polygon points="718,366 614,262 614,366" fill="#9a7414"/>
+  <polygon points="632,262 682,262 682,472 657,438 632,472" fill="#e01e2b"/>
+  <rect x="424" y="322" width="162" height="38" rx="19" fill="#181204"/>
+  <g>
+    <circle cx="455" cy="459" r="31" fill="#e01e2b" stroke="#181204" stroke-width="10"/>
+    <path d="M438 460 l14 14 l22-29" fill="none" stroke="#f6d365" stroke-width="11" stroke-linecap="round"/>
+    <rect x="512" y="438" width="160" height="38" rx="19" fill="#181204"/>
+    <circle cx="455" cy="571" r="31" fill="#e01e2b" stroke="#181204" stroke-width="10"/>
+    <path d="M438 572 l14 14 l22-29" fill="none" stroke="#f6d365" stroke-width="11" stroke-linecap="round"/>
+    <rect x="512" y="550" width="160" height="38" rx="19" fill="#181204"/>
+    <circle cx="455" cy="683" r="31" fill="none" stroke="#181204" stroke-width="10"/>
+    <rect x="512" y="662" width="160" height="38" rx="19" fill="#181204"/>
+  </g>
+</svg>
