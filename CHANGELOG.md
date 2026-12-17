@@ -1,5 +1,11 @@
 # Changelog
 
+Official downloads: https://github.com/ARJ-CODEX/noteforge/releases
+
+## 1.0.1
+
+- Back law: pressing Back on the main screen now asks Stay/Exit before closing; unsaved form edits (and running work where applicable) ask Discard/Keep editing instead of being lost silently. Ordinary internal Back stays immediate.
+
 ## 1.0.0 — 2026-12-16
 
 First release of NoteForge for Android by A.R.J.

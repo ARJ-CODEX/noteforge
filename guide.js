@@ -2,6 +2,7 @@
 (function (root) {
   "use strict";
   root.NoteForgeGuide = [
+    { title: "Download", body: ["Current version: 1.0.1 (2026-12-17)", "Official downloads: GitHub Releases: https://github.com/ARJ-CODEX/noteforge/releases (tag v1.0.1)", "Version 1.0.1 is a native Android release by A.R.J. Download NoteForge-1.0.1-android.apk from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.", "Verify before installing", "Download only from the official GitHub Releases page above. Verify the SHA-256 checksum of every downloaded asset against SHA256SUMS published with this release before installing; checksum verification does not replace code signing. No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete. See CHANGELOG.md for version history and update notes. Back up or export your data before updating when the app provides an export option."] },
     { title: "Start in one minute", body: [
       "Tap + New note, write a title and your text. NoteForge saves automatically on this phone; there is no account and no sign-up.",
       "Tap the checklist button in the editor to add tickable items, or use the formatting bar for headings, bold, lists, and quotes.",
@@ -42,6 +43,9 @@
       "Import failed: the file must be a NoteForge backup exported from Settings. Very large files over 30 MB are refused.",
       "The editor looks plain: tap Preview to see formatting, and make sure Markdown marks like **bold** are paired.",
       "Forgot the PIN or password: locked notes cannot be recovered without it. Erase the locked data from the lock screen only if you accept losing those notes, then restore from a backup if you have one.",
-      "Animations feel busy: turn on Reduce motion in Settings, or enable your phone's reduced-motion accessibility setting." ] }
+      "Animations feel busy: turn on Reduce motion in Settings, or enable your phone's reduced-motion accessibility setting." ] },
+    { title: "Back button", body: [
+      "Pressing Android Back on the main screen asks Stay or Exit before NoteForge closes.",
+      "Inside the app, Back closes the open panel or returns to the previous screen immediately. Notes autosave, so leaving the editor is immediate; folder, PIN/password and license sheets ask before discarding unsaved edits." ] }
   ];
 })(typeof self !== "undefined" ? self : this);

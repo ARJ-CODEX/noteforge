@@ -1,5 +1,7 @@
 # NoteForge User Guide
 
+**Current version:** 1.0.1 (2026-12-17) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.1`)
+
 NoteForge is a fast, private notes app for Android by A.R.J. There is no
 account and no sign-up: your notes are stored only on your phone.
 
@@ -120,3 +122,7 @@ details are collected.
 Android only. Minimum Android 7.0 (API 24); target Android 15 (API 35),
 including predictive-back support: the back button closes the editor, drawer,
 or dialog before it leaves the app.
+
+## Back button
+
+Pressing Android Back on the main screen asks **Stay** or **Exit** before NoteForge closes. Inside the app, Back closes the open panel or returns to the previous screen immediately. Notes autosave, so leaving the editor is immediate; folder, PIN/password and license sheets ask before discarding unsaved edits.

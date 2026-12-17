@@ -86,3 +86,5 @@ Recorded so later A.R.J apps reuse them instead of repeating mistakes.
     count, so raising the default keeps old locks unlockable. Validate
     envelope shape (base64, lengths, iterations) before deriving, and
     normalize a tampered auto-lock value instead of locking the user out.
+
+- **Back law (2026-12-17).** Root Back must ask Stay/Exit; internal Back is immediate unless unsaved data or a running operation would be lost, then Discard/Keep editing. The Android shell asks the page (`window.__arjBack()`) before any WebView history step, because history-first Back silently discarded dirty sheets in NoteForge. The page tracks form edits against their focus-time values (autosave/search/composer surfaces excluded per app) and exits only through the native `exitApp` bridge after the user chooses Exit; if the page cannot answer, the shell shows a native Stay/Exit dialog instead of finishing silently.
