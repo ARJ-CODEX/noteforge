@@ -1,6 +1,6 @@
 # NoteForge User Guide
 
-**Current version:** 1.0.1 (2026-12-23) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.1`)
+**Current version:** 1.0.2 (2026-12-24) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.2`)
 
 NoteForge is a fast, private notes app for Android by A.R.J. There is no
 account and no sign-up: your notes are stored only on your phone.

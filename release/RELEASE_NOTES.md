@@ -1,4 +1,4 @@
-# NoteForge 1.0.1 for Android
+# NoteForge 1.0.2 for Android
 
 Fast, private notes by A.R.J. No account, no ads, no tracking, and no network permission: notes stay on the phone.
 
@@ -10,4 +10,5 @@ Fast, private notes by A.R.J. No account, no ads, no tracking, and no network pe
 - Complete in-app user guide and polished FORGE design with reduced-motion support.
 - Hardened Android shell: predictive back, WebView lifecycle teardown, file-chooser callback cleanup, state-restore fallback, and runtime-only asset whitelist.
 - Back law: Back on the main screen asks Stay/Exit; unsaved edits ask Discard/Keep editing instead of being lost silently.
+- Hardening: byte-consistent backup limits, quota-aware saves with rollback, imports queued behind the app lock, honest export outcomes, and build-time asset verification.
 - Signed with the A.R.J Android release key. Android only.

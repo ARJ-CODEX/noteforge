@@ -2,6 +2,14 @@
 
 Official downloads: https://github.com/ARJ-CODEX/noteforge/releases
 
+## 1.0.2 - 2026-12-24
+
+- Back law: pressing Back on the main screen now asks Stay/Exit before closing; unsaved form edits ask Discard/Keep editing instead of being lost silently. Ordinary internal Back stays immediate.
+- Backup export and import share byte-consistent size limits, so an exported backup can always be imported again, and anything dropped by a limit during import or merge is reported with counts.
+- Saves are quota-aware with rollback: a storage-full failure is reported honestly and never overwrites existing notes with a partial or empty library.
+- A backup chosen while the app is locked is queued and offered after unlocking instead of failing against the lock screen.
+- Android export reports its real outcome (saved, cancelled, failed, or too large), lock fields use proper password inputs, and the Android build verifies that shipped assets match the current source.
+
 ## 1.0.1
 
 - Back law: pressing Back on the main screen now asks Stay/Exit before closing; unsaved form edits (and running work where applicable) ask Discard/Keep editing instead of being lost silently. Ordinary internal Back stays immediate.
