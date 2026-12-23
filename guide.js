@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   root.NoteForgeGuide = [
-    { title: "Download", body: ["Current version: 1.0.1 (2026-12-17)", "Official downloads: GitHub Releases: https://github.com/ARJ-CODEX/noteforge/releases (tag v1.0.1)", "Version 1.0.1 is a native Android release by A.R.J. Download NoteForge-1.0.1-android.apk from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.", "Verify before installing", "Download only from the official GitHub Releases page above. Verify the SHA-256 checksum of every downloaded asset against SHA256SUMS published with this release before installing; checksum verification does not replace code signing. No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete. See CHANGELOG.md for version history and update notes. Back up or export your data before updating when the app provides an export option."] },
+    { title: "Download", body: ["Current version: 1.0.1 (2026-12-23)", "Official downloads: GitHub Releases: https://github.com/ARJ-CODEX/noteforge/releases (tag v1.0.1)", "Version 1.0.1 is a native Android release by A.R.J. Download NoteForge-1.0.1-android.apk from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.", "Verify before installing", "Download only from the official GitHub Releases page above. Verify the SHA-256 checksum of every downloaded asset against SHA256SUMS published with this release before installing; checksum verification does not replace code signing. No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete. See CHANGELOG.md for version history and update notes. Back up or export your data before updating when the app provides an export option."] },
     { title: "Start in one minute", body: [
       "Tap + New note, write a title and your text. NoteForge saves automatically on this phone; there is no account and no sign-up.",
       "Tap the checklist button in the editor to add tickable items, or use the formatting bar for headings, bold, lists, and quotes.",
@@ -18,7 +18,7 @@
       "Add tags in the editor, separated by commas, for example: work, ideas. Tags appear on cards and in the menu, and search finds them too.",
       "Give a note a color with the color dots in the editor: onyx, gold, vivid red, bronze, ruby, or ember. Pin important notes so they stay on top." ] },
     { title: "Search, sort, and layout", body: [
-      "Search matches titles, text, tags, and checklist items. Type several words to narrow the results; every word must match.",
+      "Search matches titles, text, tags, and checklist items. Type several words to narrow the results; every word must match. A leading # searches tags only, and search uses the first 12 words.",
       "Sort by last edited, date created, or title from the Sort menu on the home screen. Pinned notes always come first. Very large libraries show the first notes with a Show more notes button, so the home screen stays fast.",
       "Switch between grid and list layout with the layout button. Your choice is remembered on this phone." ] },
     { title: "Archive and trash", body: [
@@ -27,7 +27,7 @@
       "Open a note's ⋮ menu on its card for pin, archive, restore, export, and delete actions." ] },
     { title: "Backup, export, and import", body: [
       "Settings → Export backup saves every note and folder as one JSON file you choose. Export all as Markdown saves a readable document instead.",
-      "Settings → Import backup reads a NoteForge backup. You choose Merge (adds copies beside your current notes) or Replace (swaps in the backup). Imported files can never change your app lock, settings, or support options.",
+      "Settings → Import backup reads a NoteForge backup. You choose Merge (adds copies beside your current notes) or Replace (swaps in the backup). Imported files can never change your app lock, settings, or support options. If part of a backup is over the limits, NoteForge tells you what will be skipped, shortened, or left Unfiled first, and an import that cannot be saved changes nothing. Backup files are limited to 16 million characters; Arabic and similar text takes more bytes on disk, and NoteForge still reads its own backups back.",
       "Export a single note as Markdown from its ⋮ menu. Backups never contain your PIN or password.",
       "Deleting the app deletes its notes. Export a backup first if you want to keep them." ] },
     { title: "App lock", body: [
@@ -40,7 +40,7 @@
       "NoteForge is by A.R.J. The project home is github.com/ARJ-CODEX. Pro and sponsor options are planned; nothing is sold inside this version and no payment details are collected." ] },
     { title: "Troubleshooting", body: [
       "A note is missing: check Archive and Trash in the menu, and clear the search box. Notes in Trash older than 30 days are removed permanently.",
-      "Import failed: the file must be a NoteForge backup exported from Settings. Very large files over 30 MB are refused.",
+      "Import failed: the file must be a NoteForge backup exported from Settings. Very large files over the backup size limit are refused.",
       "The editor looks plain: tap Preview to see formatting, and make sure Markdown marks like **bold** are paired.",
       "Forgot the PIN or password: locked notes cannot be recovered without it. Erase the locked data from the lock screen only if you accept losing those notes, then restore from a backup if you have one.",
       "Animations feel busy: turn on Reduce motion in Settings, or enable your phone's reduced-motion accessibility setting." ] },

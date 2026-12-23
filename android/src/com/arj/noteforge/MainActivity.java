@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.WindowManager;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -41,12 +42,18 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private static final int REQ_OPEN = 42;
     private static final int REQ_SAVE = 43;
+    /* Shared with core.js MAX_BACKUP_CHARS: export cap == import cap in
+       characters, so a file NoteForge writes is always a backup it can
+       read back. The import file-size precheck uses the byte ceiling
+       (3x), because Arabic text is 2 bytes per character on disk. */
+    private static final int MAX_BACKUP_CHARS = 16000000;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
     private OnBackInvokedCallback backCb;
     private ExecutorService executor;
     private String pendingSaveText;
+    private String pendingSaveToken;
 
     private void closeFileCb(Uri[] value) {
         if (fileCb != null) {
@@ -97,6 +104,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        /* Notes are private: block screenshots, screen recording, and the
+           recents thumbnail from showing them. */
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE);
         executor = Executors.newSingleThreadExecutor();
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(11, 11, 15));
@@ -104,8 +115,14 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
+        /* Assets load through file:///android_asset/, which Android
+           allows even with file access off; the page never needs general
+           file:// or content:// access. Imports arrive through the
+           system file picker, exports through the document picker. */
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(true);
@@ -155,38 +172,86 @@ public class MainActivity extends Activity {
             closeFileCb(WebChromeClient.FileChooserParams.parseResult(res, data));
         } else if (req == REQ_SAVE) {
             final String text = pendingSaveText;
+            final String token = pendingSaveToken;
             pendingSaveText = null;
+            pendingSaveToken = null;
             Uri uri = (res == RESULT_OK && data != null) ? data.getData() : null;
-            if (uri == null || text == null || executor == null) {
-                notifySaved(false);
+            if (uri == null) {
+                /* User backed out of the picker (or no document came
+                   back): that is a cancellation, not a failure. */
+                notifySaved("cancelled", token);
+                return;
+            }
+            if (text == null || executor == null) {
+                deletePartial(uri);
+                notifySaved("failed", token);
                 return;
             }
             final Uri target = uri;
-            executor.execute(new Runnable() {
-                @Override public void run() {
-                    boolean ok = false;
-                    try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
-                        if (out != null) {
-                            out.write(text.getBytes(StandardCharsets.UTF_8));
-                            ok = true;
+            try {
+                executor.execute(new Runnable() {
+                    @Override public void run() {
+                        String outcome = "failed";
+                        try (OutputStream out =
+                                getContentResolver().openOutputStream(target, "wt")) {
+                            if (out != null) {
+                                /* Chunked write: never materialize a
+                                   second whole-file byte copy, so a
+                                   maximum-size export cannot OOM the
+                                   shell. Chunk ends avoid splitting a
+                                   surrogate pair. */
+                                int i = 0;
+                                while (i < text.length()) {
+                                    int end = Math.min(text.length(), i + 65536);
+                                    if (end < text.length() &&
+                                            Character.isHighSurrogate(text.charAt(end - 1)))
+                                        end--;
+                                    out.write(text.substring(i, end)
+                                            .getBytes(StandardCharsets.UTF_8));
+                                    i = end;
+                                }
+                                out.flush();
+                                outcome = "ok";
+                            }
+                        } catch (Throwable t) {
+                            /* Includes OutOfMemoryError: a crash here
+                               would lose the outcome and the app. */
+                            outcome = "failed";
                         }
-                    } catch (Exception e) {
-                        ok = false;
+                        if (!"ok".equals(outcome)) deletePartial(target);
+                        final String result = outcome;
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() { notifySaved(result, token); }
+                        });
                     }
-                    final boolean result = ok;
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() { notifySaved(result); }
-                    });
-                }
-            });
+                });
+            } catch (Throwable t) {
+                deletePartial(target);
+                notifySaved("failed", token);
+            }
         }
     }
 
-    private void notifySaved(boolean ok) {
+    /* Explicit outcome so the page never reports a failure as a user
+       cancellation or vice versa: "ok" | "cancelled" | "failed" |
+       "too-large". The per-save token is echoed so a late callback
+       (e.g. after the page-side timeout) cannot settle a later save;
+       it is validated to a plain token alphabet before interpolation. */
+    private void notifySaved(String outcome, String token) {
+        String safeToken = (token != null && token.matches("[A-Za-z0-9-]{1,64}"))
+                ? token : "";
         if (web != null) {
             web.evaluateJavascript(
-                    "window.__noteforgeSaved && window.__noteforgeSaved(" + ok + ")", null);
+                    "window.__noteforgeSaved && window.__noteforgeSaved('"
+                            + outcome + "','" + safeToken + "')", null);
         }
+    }
+
+    /* Remove a half-written export so a truncated backup is never left
+       behind looking like a complete one. Best effort only. */
+    private void deletePartial(Uri uri) {
+        try { getContentResolver().delete(uri, null, null); }
+        catch (Throwable t) { /* provider may refuse; outcome already honest */ }
     }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
@@ -203,18 +268,29 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
-        if (web != null) web.onPause();
+        /* Flush + start the auto-lock clock even if WebView does not
+           deliver visibilitychange on this pause path. */
+        if (web != null) {
+            web.evaluateJavascript(
+                    "window.__arjHidden && window.__arjHidden()", null);
+            web.onPause();
+        }
         super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
+        if (web != null) {
+            web.onResume();
+            web.evaluateJavascript(
+                    "window.__arjVisible && window.__arjVisible()", null);
+        }
     }
 
     @Override protected void onDestroy() {
         closeFileCb(null);
         pendingSaveText = null;
+        pendingSaveToken = null;
         if (backCb != null && Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCb);
             backCb = null;
@@ -245,7 +321,8 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface
-        public void saveText(final String name, final String mime, final String text) {
+        public void saveText(final String name, final String mime, final String text,
+                             final String token) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     /* Bridge input is validated even though only the app's
@@ -258,9 +335,18 @@ public class MainActivity extends Activity {
                     if (safeName.isEmpty() || safeName.startsWith("."))
                         safeName = "noteforge-export.txt";
                     if (safeName.length() > 80) safeName = safeName.substring(0, 80);
-                    pendingSaveText = text == null ? "" :
-                            (text.length() > 40000000
-                                ? text.substring(0, 40000000) : text);
+                    /* Refuse oversize honestly: silently truncating
+                       would write a corrupt backup reported as saved. */
+                    if (text == null) {
+                        notifySaved("failed", token);
+                        return;
+                    }
+                    if (text.length() > MAX_BACKUP_CHARS) {
+                        notifySaved("too-large", token);
+                        return;
+                    }
+                    pendingSaveText = text;
+                    pendingSaveToken = token;
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType(safeMime);
@@ -269,7 +355,8 @@ public class MainActivity extends Activity {
                         startActivityForResult(intent, REQ_SAVE);
                     } catch (Exception e) {
                         pendingSaveText = null;
-                        notifySaved(false);
+                        pendingSaveToken = null;
+                        notifySaved("failed", token);
                     }
                 }
             });

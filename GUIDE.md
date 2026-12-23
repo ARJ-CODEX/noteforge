@@ -1,6 +1,6 @@
 # NoteForge User Guide
 
-**Current version:** 1.0.1 (2026-12-17) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.1`)
+**Current version:** 1.0.1 (2026-12-23) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.1`)
 
 NoteForge is a fast, private notes app for Android by A.R.J. There is no
 account and no sign-up: your notes are stored only on your phone.
@@ -42,7 +42,8 @@ account and no sign-up: your notes are stored only on your phone.
 ## Search, sort, and layout
 
 - Search matches titles, text, tags, and checklist items. Type several words
-  to narrow results; every word must match. A leading `#` searches tags.
+  to narrow results; every word must match. A leading `#` searches tags
+  only. Search uses the first 12 words and says so if you type more.
 - Sort by last edited, date created, or title from the Sort menu. Pinned
   notes always come first. Very large libraries show the first notes with a
   **Show more notes** button, so the home screen stays fast.
@@ -68,7 +69,13 @@ account and no sign-up: your notes are stored only on your phone.
   (adds copies beside your current notes; recommended) or **Replace**
   (swaps in the backup). An imported file can never change your app lock,
   settings, or support options, and backups never contain your PIN or
-  password.
+  password. If part of a backup is over the limits, NoteForge tells you
+  what will be skipped, shortened, or left Unfiled before you import,
+  and an import that cannot be saved changes nothing. Trashed notes in
+  a backup get a fresh 30 days in Trash after import. Backup files are
+  limited to 16 million characters, for export and import alike (text in
+  scripts such as Arabic takes more bytes on disk; NoteForge still reads
+  its own backups back).
 - Deleting the app deletes its notes. Export a backup first if you want to
   keep them.
 
@@ -109,7 +116,7 @@ details are collected.
 - **A note is missing:** check Archive and Trash in the menu and clear the
   search box. Trash older than 30 days is removed permanently.
 - **Import failed:** the file must be a NoteForge backup exported from
-  Settings. Files over 30 MB are refused.
+  Settings. Files over the backup size limit are refused.
 - **The editor looks plain:** tap Preview to see formatting, and make sure
   Markdown marks like `**bold**` are paired.
 - **Forgot the PIN or password:** locked notes cannot be recovered without

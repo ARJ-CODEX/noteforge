@@ -9,7 +9,7 @@ never leave the phone unless you export a file yourself.
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.1 (2026-12-17)
+**Current version:** 1.0.1 (2026-12-23)
 
 **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.1`)
 

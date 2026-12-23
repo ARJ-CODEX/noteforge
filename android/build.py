@@ -57,6 +57,8 @@ def main():
         src = APP / name
         assert src.exists(), src
         shutil.copy2(src, stage / name)
+        assert sha256(stage / name) == sha256(src), \
+            f"staged asset differs from source: {name}"
     assert (stage / "index.html").exists()
 
     run([BT / "aapt2", "compile", "--dir", APP / "android" / "res",
@@ -117,6 +119,10 @@ def main():
     with zipfile.ZipFile(dest) as z:
         shipped = sorted(n[7:] for n in z.namelist()
                          if n.startswith("assets/") and not n.endswith("/"))
+        for name in ASSETS:
+            digest = hashlib.sha256(z.read("assets/" + name)).hexdigest()
+            assert digest == sha256(APP / name), \
+                f"APK asset differs from source: {name}"
     assert shipped == sorted(ASSETS), shipped
 
     notes = out_dir / "RELEASE_NOTES.md"

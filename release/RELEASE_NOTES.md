@@ -11,4 +11,3 @@ Fast, private notes by A.R.J. No account, no ads, no tracking, and no network pe
 - Hardened Android shell: predictive back, WebView lifecycle teardown, file-chooser callback cleanup, state-restore fallback, and runtime-only asset whitelist.
 - Back law: Back on the main screen asks Stay/Exit; unsaved edits ask Discard/Keep editing instead of being lost silently.
 - Signed with the A.R.J Android release key. Android only.
-- Official downloads: https://github.com/ARJ-CODEX/noteforge/releases (tag `v1.0.1`). Verify assets against `SHA256SUMS`.

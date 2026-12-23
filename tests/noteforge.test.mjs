@@ -197,7 +197,7 @@ test("import rejects wrong app, broken JSON, and oversized files", () => {
   assert.equal(Core.parseImport("not json").ok, false);
   assert.equal(Core.parseImport(JSON.stringify({ app: "Other", notes: [] })).ok, false);
   assert.equal(Core.parseImport(JSON.stringify({ app: "NoteForge" })).ok, false);
-  assert.equal(Core.parseImport("x".repeat(Core.LIMITS.importBytes + 1)).ok, false);
+  assert.equal(Core.parseImport("x".repeat(Core.MAX_BACKUP_CHARS + 1)).ok, false);
 });
 
 test("markdown export includes checklist state and tags", () => {

@@ -18,6 +18,9 @@
   let lockKey = null;          // in-memory AES key while unlocked
   let lockSalt = null;
   let autoLockTimer = null;
+  let hiddenAt = null;       // when the app was hidden (auto-lock clock)
+  let lockTransition = false; // enabling/disabling the lock right now
+  let saveDeferred = false;   // a save was held back by a lock transition
   let saveTimer = null;
   let toastTimer = null;
   let sheetCloseTimer = null;
@@ -34,21 +37,54 @@
       settings: state.settings });
   }
   let saveChain = Promise.resolve();
-  function save() {
+  let lastSaveError = ""; /* "", "quota", "too-large", "locked", "failed" */
+  function noteSaveError(kind) {
+    const first = lastSaveError !== kind;
+    lastSaveError = kind;
+    if (!kind || !first) return;
+    toast(kind === "quota"
+      ? "Storage is full, so the latest changes could not be saved. Export a backup, then delete notes you no longer need."
+      : kind === "too-large"
+        ? "Your library is too large for this phone's storage, so the latest changes could not be saved. Export a backup, then delete notes you no longer need."
+        : "Could not save on this phone. Export a backup.");
+  }
+  /* During a lock enable/disable transition, ordinary saves are held
+     back: a save landing mid-transition could write plaintext after a
+     disable that then fails and rolls back (leaving notes unencrypted
+     while the UI says the lock stayed on), or an envelope after a
+     failed enable. The transition's own save passes true. Held-back
+     saves are replayed once the transition ends (see endLockTransition),
+     so edits made during it are not lost. The check runs both when
+     save() is called and when the queued write executes, because a
+     save queued before the transition could otherwise execute inside it. */
+  function save(fromTransition) {
+    if (lockTransition && !fromTransition) {
+      saveDeferred = true;
+      return Promise.resolve(false);
+    }
     let ok = true;
     saveChain = saveChain.then(async () => {
+      if (lockTransition && !fromTransition) {
+        ok = false; saveDeferred = true; return;
+      }
       try {
         if (lockEnvelope && lockKey) {
           const enc = await Core.encryptWithKey(lockKey, plainPayload());
           const env = Object.assign({}, lockEnvelope, { iv: enc.iv, data: enc.data });
-          localStorage.setItem(STORE_KEY, JSON.stringify(env));
+          const payload = JSON.stringify(env);
+          if (!Core.persistedSizeOk(payload)) { ok = false; noteSaveError("too-large"); return; }
+          localStorage.setItem(STORE_KEY, payload);
           lockEnvelope = env;
         } else if (!lockEnvelope) {
-          localStorage.setItem(STORE_KEY, plainPayload());
-        } else ok = false; /* locked: nothing may be written in plain text */
+          const payload = plainPayload();
+          if (!Core.persistedSizeOk(payload)) { ok = false; noteSaveError("too-large"); return; }
+          localStorage.setItem(STORE_KEY, payload);
+        } else { ok = false; lastSaveError = "locked"; return; }
+        /* locked: nothing may be written in plain text */
+        lastSaveError = "";
       } catch (e) {
         ok = false;
-        toast("Could not save on this phone. Export a backup.");
+        noteSaveError(Core.classifyStorageError(e));
       }
     });
     return saveChain.then(() => ok);
@@ -57,10 +93,20 @@
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => { saveTimer = null; save(); }, 350);
   }
+  function endLockTransition() {
+    lockTransition = false;
+    if (saveDeferred) { saveDeferred = false; save(); }
+  }
   function loadPlain(text) {
     let json = null;
     try { json = JSON.parse(text); } catch (e) { /* damaged */ }
-    if (!json || typeof json !== "object" || Array.isArray(json)) return false;
+    /* A plain payload always carries a notes array. Anything else (a
+       damaged lock envelope, a foreign object) is damaged data, never an
+       empty library to silently overwrite on the next save. */
+    if (!json || typeof json !== "object" || Array.isArray(json) ||
+        !Array.isArray(json.notes) ||
+        (json.folders !== undefined && !Array.isArray(json.folders)) ||
+        json.lockVersion !== undefined) return false;
     state = Core.normalizeState(json);
     Core.purgeTrash(state);
     return true;
@@ -103,9 +149,10 @@
     if (histDepth === target) return;
     if (suppressPop > 0) { pendingSync = true; return; }
     if (histDepth < target) {
-      try { history.pushState({ nf: layers[layers.length - 1].name }, ""); }
-      catch (e) { /* file origin */ }
-      histDepth++;
+      try {
+        history.pushState({ nf: layers[layers.length - 1].name }, "");
+        histDepth++; /* only after the push really landed */
+      } catch (e) { return; /* file origin: depth stays truthful */ }
       if (histDepth < target) syncHistory();
     } else {
       const diff = histDepth - target;
@@ -240,6 +287,9 @@
       (state.folders.find((f) => f.id === folderFilter) || {}).name || "Folder"]);
     if (tagFilter) chips.push(["tag", "#" + tagFilter]);
     if (query) chips.push(["query", "“" + query + "”"]);
+    if (query && Core.parseSearchQuery(query).truncated)
+      chips.push(["query", "Search uses the first " +
+        Core.MAX_SEARCH_TOKENS + " words"]);
     bar.hidden = !chips.length;
     bar.innerHTML = chips.map(([kind, label]) =>
       '<span class="filter-chip">' + esc(label) +
@@ -400,7 +450,7 @@
     }
     if (act === "delete") {
       confirmSheet("Delete forever?",
-        "“" + (n.title.trim() || "Untitled note") + "” will be permanently deleted. This cannot be undone.",
+        "“" + (n.title.trim() || "Untitled note") + "” will be permanently deleted from this phone. It cannot be recovered afterwards, not even from Trash. This cannot be undone.",
         "Delete forever", true, () => {
           state.notes = state.notes.filter((x) => x.id !== id);
           if (editingId === id) closeEditor(true);
@@ -423,8 +473,9 @@
     }
     if (act === "archive") { n.archived = !n.archived; touch(n);
       toast(n.archived ? "Archived" : "Restored from archive"); }
-    if (act === "trash") { n.trashed = true; n.trashedAt = Date.now(); n.pinned = false;
-      n.archived = false; touch(n); toast("Moved to trash"); }
+    if (act === "trash") { n.trashed = true; n.trashedAt = Date.now();
+      /* pinned/archived are kept so restore brings the note back as it was */
+      touch(n); toast("Moved to trash"); }
     if (act === "restore") { n.trashed = false; n.trashedAt = 0; touch(n); toast("Note restored"); }
     save(); renderHome(); renderDrawer();
     if (editingId === id) syncEditorMeta();
@@ -514,7 +565,10 @@
     $("editorMeta").textContent = "Edited " + Core.formatDate(n.updatedAt) +
       " · " + Core.formatTime(n.updatedAt);
     $("editorFoot").textContent = Core.wordCount(n) + " words · " +
-      n.body.length + " characters · Saved on this phone";
+      n.body.length + " characters · " +
+      (lastSaveError && lastSaveError !== "locked"
+        ? "Not saved: storage problem, export a backup"
+        : "Saved on this phone");
     $("editorPin").setAttribute("aria-pressed", String(n.pinned));
     $("editorPin").setAttribute("aria-label", n.pinned ? "Unpin note" : "Pin note");
     const p = Core.checklistProgress(n);
@@ -623,21 +677,25 @@
   /* ---------- Download / export ---------- */
   const fileName = (s) => String(s || "note").trim().toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "note";
-  window.__noteforgeSaved = function (ok) {
-    toast(ok ? "File saved" : "Save cancelled");
-  };
+  /* Real platform save path; success only after it really completed.
+     A native save failure must never fall through to a blob download
+     (which saves nothing in Android WebView) with a success toast. */
   function downloadText(name, mime, text) {
-    if (window.NoteForgeNative && window.NoteForgeNative.saveText) {
-      window.NoteForgeNative.saveText(name, mime, text);
-      return;
-    }
-    const blob = new Blob([text], { type: mime + ";charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    toast("File exported");
+    Core.saveTextFile({ window, document, URL, Blob, setTimeout },
+      name, mime, text).then((r) => {
+      if (r.ok) toast("File saved");
+      else if (r.cancelled && r.unconfirmed)
+        toast("Save was cancelled or could not be confirmed, so nothing was marked saved");
+      else if (r.cancelled) toast("Save cancelled. Nothing was saved.");
+      else if (r.busy) toast("Finish the current save first");
+      else if (r.reason === "no-native-save")
+        toast("Export is not available in this Android build, so nothing was saved. Update NoteForge and try again.");
+      else if (r.reason === "timeout")
+        toast("The save did not finish, so nothing was marked saved. Please try again.");
+      else if (r.reason === "too-large")
+        toast("This export is over the backup size limit, so nothing was saved. Delete notes you no longer need, or export notes individually as Markdown.");
+      else toast("Export failed, so nothing was saved. Please try again.");
+    });
   }
 
   /* ---------- Settings / guide / about ---------- */
@@ -670,7 +728,7 @@
               (lockEnvelope.autoLockMinutes === v ? " selected" : "") + ">" + label + "</option>").join("") +
           "</select></label>" +
           '<label class="field"><span>Current PIN or password (to turn lock off)</span>' +
-          '<input id="lockOffSecret" type="password" lang="en" dir="ltr" autocomplete="current-password"></label>' +
+          '<input id="lockOffSecret" type="password" lang="en" dir="ltr" autocomplete="off"></label>' +
           '<div class="sheet-actions"><button type="button" class="ghost-btn" data-x="lockNow">Lock now</button>' +
           '<button type="button" class="primary-btn danger" data-x="disableLock">Turn lock off</button></div>'
         : "<p>Protect your notes with a PIN or password. Stored notes are encrypted " +
@@ -679,9 +737,9 @@
           '<button type="button" data-kind="pin" aria-pressed="true">PIN (4–8 digits)</button>' +
           '<button type="button" data-kind="password" aria-pressed="false">Password (8+)</button></div>' +
           '<label class="field"><span>New PIN or password</span>' +
-          '<input id="lockNew" type="password" lang="en" dir="ltr" inputmode="numeric" autocomplete="new-password"></label>' +
+          '<input id="lockNew" type="password" lang="en" dir="ltr" inputmode="numeric" autocomplete="off"></label>' +
           '<label class="field"><span>Repeat it</span>' +
-          '<input id="lockConfirm" type="password" lang="en" dir="ltr" inputmode="numeric" autocomplete="new-password"></label>' +
+          '<input id="lockConfirm" type="password" lang="en" dir="ltr" inputmode="numeric" autocomplete="off"></label>' +
           '<label class="field"><span>Auto-lock</span><select id="autoLockSel">' +
           '<option value="0">When app is hidden</option><option value="1">After 1 minute hidden</option>' +
           '<option value="5" selected>After 5 minutes hidden</option>' +
@@ -721,7 +779,7 @@
       if (!count) { status("Trash is already empty."); return; }
       confirmSheet("Empty trash?",
         count + " trashed note" + (count === 1 ? "" : "s") +
-        " will be permanently deleted. This cannot be undone.",
+        " will be permanently deleted from this phone and cannot be recovered afterwards. Export a backup first if you might need them. This cannot be undone.",
         "Empty trash", true, () => {
           state.notes = state.notes.filter((n) => !n.trashed);
           save(); renderHome(); renderDrawer(); toast("Trash emptied");
@@ -744,18 +802,20 @@
         $("lockNew").inputMode = mode; $("lockConfirm").inputMode = mode;
       }));
     on("enableLock", async () => {
+      if (lockTransition) { status("Please wait a moment…"); return; }
       const a = Core.normalizeDigits($("lockNew").value);
       const b = Core.normalizeDigits($("lockConfirm").value);
       const check = Core.validateLockSecret(a, kind);
       if (!check.ok) { status(check.error, true); return; }
       if (a !== b) { status("The two entries do not match.", true); return; }
+      lockTransition = true;
       try {
         const created = await Core.createLockEnvelope(check.value, kind, plainPayload(),
           Number($("autoLockSel").value));
         lockEnvelope = created.envelope; lockKey = created.key; lockSalt = created.salt;
-        if (!await save()) {
+        if (!await save(true)) {
           lockEnvelope = null; lockKey = null; lockSalt = null;
-          await save();
+          await save(true);
           status("Could not save on this phone, so the lock was not turned on. " +
             "Export a backup and free some space.", true);
           return;
@@ -765,24 +825,29 @@
         renderDrawer();
         setTimeout(settingsSheet, 700);
       } catch (e) { status(e.message, true); }
+      finally { endLockTransition(); }
     });
     on("disableLock", async () => {
+      if (lockTransition) { status("Please wait a moment…"); return; }
       const secret = $("lockOffSecret").value;
-      let opened;
+      lockTransition = true;
       try {
-        opened = await Core.unlockEnvelope(lockEnvelope, secret);
-      } catch (e) { status(e.message, true); return; }
-      const oldEnvelope = lockEnvelope;
-      lockEnvelope = null; lockKey = null; lockSalt = null;
-      if (!await save()) {
-        lockEnvelope = oldEnvelope; lockKey = opened.key;
-        status("Could not save on this phone, so the lock stays on. " +
-          "Export a backup and free some space.", true);
-        return;
-      }
-      toast("App lock is off");
-      renderDrawer();
-      settingsSheet();
+        let opened;
+        try {
+          opened = await Core.unlockEnvelope(lockEnvelope, secret);
+        } catch (e) { status(e.message, true); return; }
+        const oldEnvelope = lockEnvelope;
+        lockEnvelope = null; lockKey = null; lockSalt = null;
+        if (!await save(true)) {
+          lockEnvelope = oldEnvelope; lockKey = opened.key;
+          status("Could not save on this phone, so the lock stays on. " +
+            "Export a backup and free some space.", true);
+          return;
+        }
+        toast("App lock is off");
+        renderDrawer();
+        settingsSheet();
+      } finally { endLockTransition(); }
     });
   }
   function guideSheet() {
@@ -820,40 +885,87 @@
 
   /* ---------- Import ---------- */
   function importSheet(parsed) {
+    /* Auto-lock "when hidden" locks the app while the system file
+       picker is open, so the picked backup can arrive while locked.
+       Never show the import sheet over the lock screen (it would be
+       interactive and its save would refuse): queue the parsed backup
+       and present it right after a successful unlock instead. */
+    if (lockEnvelope && !lockKey) {
+      pendingImport = parsed;
+      toast("Unlock NoteForge to finish importing this backup.");
+      return;
+    }
     pendingImport = parsed;
+    const sm = parsed.summary;
+    const notesLine = [
+      sm.droppedNotes ? sm.droppedNotes + " note(s) over the limits or invalid will be skipped" : "",
+      sm.droppedFolders ? sm.droppedFolders + " folder(s) over the limits or invalid will be skipped" : "",
+      sm.truncatedNotes ? sm.truncatedNotes + " note(s) had over-long fields that were shortened to the limits" : "",
+      sm.unfiledNotes ? sm.unfiledNotes + " note(s) pointed at a missing folder and will be Unfiled" : ""
+    ].filter(Boolean);
     openSheet(sheetHead("Import backup") +
-      "<p>This backup holds <strong>" + parsed.summary.notes + " notes</strong> and <strong>" +
-      parsed.summary.folders + " folders</strong>. Your app lock and settings on this " +
+      "<p>This backup holds <strong>" + sm.notes + " notes</strong> and <strong>" +
+      sm.folders + " folders</strong>. Your app lock and settings on this " +
       "phone are never changed by an import.</p>" +
+      (notesLine.length
+        ? "<p>Please note: " + esc(notesLine.join("; ")) + ".</p>" : "") +
       '<div class="sheet-actions">' +
       '<button type="button" class="ghost-btn" data-x="replace">Replace everything</button>' +
       '<button type="button" class="primary-btn" data-x="merge">Merge (recommended)</button></div>' +
-      '<div class="sheet-actions"><button type="button" class="ghost-btn" data-close>Cancel</button></div>',
+      '<div class="sheet-actions"><button type="button" class="ghost-btn" data-x="cancelImport">Cancel</button></div>',
       "Import backup");
+    $("sheetRoot").querySelector('[data-x="cancelImport"]')
+      .addEventListener("click", () => { pendingImport = null; closeSheet(); });
     $("sheetRoot").querySelector('[data-x="merge"]').addEventListener("click", async () => {
+      const previous = state;
       const result = Core.mergeImport(state, pendingImport.state);
       state = result.state; pendingImport = null;
       Core.purgeTrash(state);
       renderLimit = 120;
       const saved = await save();
+      if (!saved) {
+        /* Roll back: a failed save must not leave a half-imported library
+           that vanishes on restart or overwrites the stored one later. */
+        state = previous;
+        closeSheet(); renderHome(); renderDrawer();
+        toast("Import could not be saved on this phone, so nothing was changed. Free some space or delete notes, then try again.");
+        return;
+      }
       closeSheet(); renderHome(); renderDrawer();
-      toast(saved ? "Imported " + result.added + " notes"
-        : "Imported, but could not save on this phone. Export a backup now.");
+      const extra = [
+        result.droppedNotes ? result.droppedNotes + " skipped (note limit)" : "",
+        result.droppedFolders ? result.droppedFolders + " folder(s) skipped (folder limit)" : "",
+        result.unfiledNotes ? result.unfiledNotes + " became Unfiled" : ""
+      ].filter(Boolean);
+      toast("Imported " + result.added + " notes" +
+        (extra.length ? " (" + extra.join(", ") + ")" : ""));
     });
     $("sheetRoot").querySelector('[data-x="replace"]').addEventListener("click", () => {
       confirmSheet("Replace everything?",
-        "Your current notes and folders on this phone will be replaced by the backup. " +
-        "Your app lock stays as it is.",
-        "Replace", true, async () => {
+        "Your current " + state.notes.length + " note(s) and " +
+        state.folders.length + " folder(s) on this phone will be permanently " +
+        "replaced by the backup's " + pendingImport.summary.notes +
+        " note(s). Notes that are only on this phone will be lost and this " +
+        "cannot be undone. Export a backup of the current library first if " +
+        "you might need it. Your app lock stays as it is.",
+        "Replace everything", true, async () => {
+          const previous = state;
           const settings = state.settings;
           state = pendingImport.state; state.settings = settings;
           pendingImport = null;
           Core.purgeTrash(state);
           renderLimit = 120;
           const saved = await save();
+          if (!saved) {
+            /* Roll back both copies: the stored library and the screen
+               keep the pre-import notes instead of losing both. */
+            state = previous;
+            renderHome(); renderDrawer();
+            toast("Restore could not be saved on this phone, so your current notes were kept unchanged. Free some space, then try again.");
+            return;
+          }
           renderHome(); renderDrawer();
-          toast(saved ? "Backup restored"
-            : "Restored, but could not save on this phone. Export a backup now.");
+          toast("Backup restored");
         });
     });
   }
@@ -908,6 +1020,7 @@
       hideLock();
       renderHome(); renderDrawer();
       toast("Welcome back");
+      if (pendingImport) importSheet(pendingImport);
     } catch (e) {
       $("lockError").textContent = e.message;
       const card = document.querySelector(".lock-card");
@@ -915,44 +1028,114 @@
       $("lockSecret").select();
     }
   }
+  /* Wipe every editor field so note text cannot linger in the DOM
+     (inspectable, or flashed on unlock) while the app is locked. */
+  function clearEditorDom() {
+    editingId = null;
+    $("noteTitle").value = "";
+    $("noteBody").value = "";
+    $("noteTags").value = "";
+    $("checkAddInput").value = "";
+    $("notePreview").innerHTML = "";
+    $("notePreview").hidden = true;
+    $("noteBody").hidden = false;
+    $("checkItems").innerHTML = "";
+    $("colorRow").innerHTML = "";
+    $("noteFolder").innerHTML = "";
+    $("editorMeta").textContent = "";
+    $("editorFoot").textContent = "";
+    $("checkProgress").textContent = "";
+    const ed = $("editor");
+    ed.hidden = true;
+    ed.classList.remove("closing");
+  }
   function lockNow() {
     if (!lockEnvelope) return;
+    /* A parsed backup queued while already locked (file-picker
+       excursion) survives for the unlock; one from an open import
+       sheet in an unlocked session must not linger in memory. */
+    if (lockKey) pendingImport = null;
     if (editingId) closeEditor();
     closeSheet();
     closeDrawer();
     if (autoLockTimer) { clearTimeout(autoLockTimer); autoLockTimer = null; }
+    hiddenAt = null;
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     const finish = () => {
       lockKey = null;
       state = Core.defaultState();
+      clearEditorDom();
       renderHome();
+      renderDrawer();
       showLock();
     };
     saveChain.then(finish, finish);
   }
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      /* Flush only pending work: an unconditional save here would clobber
-         stored data with a not-yet-loaded or damaged-boot empty state. */
-      const changed = editingId ? flushEditor() : false;
-      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; save(); }
-      else if (changed) save();
-    }
+  function onHidden() {
+    /* Flush only pending work: an unconditional save here would clobber
+       stored data with a not-yet-loaded or damaged-boot empty state. */
+    const changed = editingId ? flushEditor() : false;
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; save(); }
+    else if (changed) save();
     if (!lockEnvelope || !lockKey) return;
     const minutes = lockEnvelope.autoLockMinutes;
-    if (document.hidden) {
-      if (minutes === 0) lockNow();
-      else if (minutes > 0) {
-        if (autoLockTimer) clearTimeout(autoLockTimer);
-        autoLockTimer = setTimeout(() => { autoLockTimer = null; lockNow(); },
-          minutes * 60000);
-      }
-    } else if (autoLockTimer) {
-      clearTimeout(autoLockTimer); autoLockTimer = null;
+    if (minutes === 0) { lockNow(); return; }
+    if (minutes > 0) {
+      /* Keep the earliest hide time: visibilitychange and the Android
+         onPause signal both fire for one hide, and the later signal
+         must not restart the auto-lock clock. */
+      if (hiddenAt === null) hiddenAt = Date.now();
+      if (autoLockTimer) clearTimeout(autoLockTimer);
+      autoLockTimer = setTimeout(() => { autoLockTimer = null; lockNow(); },
+        minutes * 60000);
     }
+  }
+  function onVisible() {
+    if (autoLockTimer) { clearTimeout(autoLockTimer); autoLockTimer = null; }
+    /* The timer may have been suspended while hidden (Android freezes
+       background WebViews): decide by elapsed hidden time, so coming
+       back after the auto-lock delay locks even if it never fired. */
+    const due = lockEnvelope && lockKey &&
+      Core.autoLockDue(hiddenAt, lockEnvelope.autoLockMinutes, Date.now());
+    hiddenAt = null;
+    if (due) lockNow();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) onHidden(); else onVisible();
+  });
+  /* Android shell signals: WebView visibilitychange is not guaranteed on
+     every pause path, so onPause/onResume call these directly. */
+  window.__arjHidden = onHidden;
+  window.__arjVisible = onVisible;
+  /* Another window/tab of this app saved: reload instead of silently
+     overwriting its changes with this window's stale copy. While editing
+     or locked, only warn; never clobber the open editor. */
+  window.addEventListener("storage", (e) => {
+    if (!e || e.key !== STORE_KEY) return;
+    if (e.newValue == null) {
+      toast("Notes were erased in another window. Reopen NoteForge before editing further.");
+      return;
+    }
+    /* Another window turned the lock on: adopt the envelope and lock
+       here too, so this window can never overwrite it with plain text. */
+    let json = null;
+    try { json = JSON.parse(e.newValue); } catch (err) { /* damaged */ }
+    const envelope = Core.normalizeLockEnvelope(json);
+    if (envelope && !lockEnvelope) {
+      lockEnvelope = envelope; lockKey = null;
+      state = Core.defaultState();
+      renderHome(); renderDrawer(); showLock();
+      return;
+    }
+    if (lockEnvelope || editingId || $("sheetRoot").firstChild) {
+      toast("Notes changed in another window. Reopen NoteForge to see the latest copy before editing further.");
+      return;
+    }
+    if (loadPlain(e.newValue)) { renderHome(); renderDrawer(); }
   });
   window.addEventListener("pagehide", () => {
     if (autoLockTimer) { clearTimeout(autoLockTimer); autoLockTimer = null; }
+    if (editingId) flushEditor();
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; save(); }
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   });
@@ -1171,8 +1354,11 @@
       const file = e.target.files && e.target.files[0];
       e.target.value = "";
       if (!file) return;
-      if (file.size > Core.LIMITS.importBytes) {
-        toast("That backup file is too large"); return;
+      /* file.size is bytes; the backup cap is characters. Arabic text
+         is 2 bytes per character, so the precheck must use the byte
+         ceiling or NoteForge's own Arabic backups would be refused. */
+      if (file.size > Core.MAX_BACKUP_BYTES) {
+        toast("That backup file is over the backup size limit"); return;
       }
       try {
         const text = await file.text();
@@ -1195,10 +1381,14 @@
     $("lockForgotBtn").addEventListener("click", () => {
       confirmSheet("Erase locked data?",
         "Without the PIN or password, locked notes cannot be recovered. " +
-        "Erasing removes them from this phone permanently.",
+        "Erasing permanently removes every locked note from this phone, " +
+        "including any kept damaged copy, and cannot be undone. Only erase " +
+        "if you accept losing those notes or have a backup to restore.",
         "Erase locked data", true, () => {
           localStorage.removeItem(STORE_KEY);
+          try { localStorage.removeItem(STORE_KEY + ".damaged"); } catch (e) { /* noop */ }
           lockEnvelope = null; lockKey = null; lockSalt = null;
+          pendingImport = null;
           state = Core.defaultState();
           hideLock(); renderHome(); renderDrawer();
           toast("Locked data erased");

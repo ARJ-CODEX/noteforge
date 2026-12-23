@@ -237,7 +237,11 @@ button{cursor:pointer}
 @media (max-width:520px){#editorFields{grid-template-columns:1fr}}
 /* ---------- Sheets ---------- */
 #sheetRoot:empty{display:none}
-.sheet-scrim{position:fixed;inset:0;background:rgba(4,4,8,.64);z-index:60;animation:fadeIn .24s ease both;
+/* Sheets sit above the lock overlay (z80) so the forgot-PIN erase
+   confirmation opened from the lock screen is visible and tappable;
+   the toast (z90) stays above sheets. updateInert() makes the lock
+   overlay inert while a sheet is open. */
+.sheet-scrim{position:fixed;inset:0;background:rgba(4,4,8,.64);z-index:85;animation:fadeIn .24s ease both;
   display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:min(640px,100%);max-height:88dvh;overflow-y:auto;background:linear-gradient(175deg,#1b1b25,#111118 55%);
   border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:12px 20px calc(22px + env(safe-area-inset-bottom));

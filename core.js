@@ -8,11 +8,74 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   const VERSION = 1;
+  /* One shared backup cap for export AND import, byte-consistent: the
+     cap is 16M characters on both sides (export saveTextFile, import
+     parseImport, Android shell), and the import file-size precheck uses
+     MAX_BACKUP_BYTES, the largest UTF-8 byte count 16M characters can
+     produce (3 bytes per BMP character; a surrogate pair is 4 bytes per
+     2 characters). Arabic/Persian text is 2 bytes per character, so a
+     backup NoteForge exports can be up to ~32 MB on disk and must still
+     import: comparing file.size (bytes) against the character cap made
+     such backups unrestorable. An export NoteForge writes is therefore
+     always a backup it can read back. The Android shell enforces the
+     same character cap and writes in chunks, so a maximum-size export
+     never needs a second whole-file byte copy. Anything larger is
+     refused honestly, never truncated. */
+  const MAX_BACKUP_CHARS = 16000000;
+  const MAX_BACKUP_BYTES = MAX_BACKUP_CHARS * 3;
+  /* UTF-8 byte length of a string (lone surrogates count as the 3-byte
+     replacement character a UTF-8 encoder would emit). */
+  function utf8ByteLength(text) {
+    if (typeof text !== "string") return 0;
+    let bytes = 0;
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      if (c < 0x80) bytes += 1;
+      else if (c < 0x800) bytes += 2;
+      else if (c >= 0xd800 && c <= 0xdbff &&
+               i + 1 < text.length &&
+               text.charCodeAt(i + 1) >= 0xdc00 &&
+               text.charCodeAt(i + 1) <= 0xdfff) { bytes += 4; i++; }
+      else bytes += 3;
+    }
+    return bytes;
+  }
+  /* Auto-lock decision for a return to the foreground: timers may be
+     suspended while the app is hidden, so elapsed hidden time decides,
+     not whether the timer fired. minutes 0 = lock when hidden (handled
+     at hide time), -1 = only on launch. */
+  function autoLockDue(hiddenAt, minutes, now) {
+    if (!hiddenAt || !(minutes > 0)) return false;
+    return (now == null ? Date.now() : now) - hiddenAt >= minutes * 60000;
+  }
+  /* Persisted-size ceiling checked before every save. WebView
+     localStorage quotas vary (roughly 5-10 MB), so this guard only stops
+     unbounded growth toward the 5000 x 200000-char theoretical maximum;
+     the quota error itself is still caught and reported honestly, and
+     import rolls back when a save fails. Moving the library to
+     IndexedDB is the real fix for very large libraries (not done here). */
+  const MAX_PERSISTED_CHARS = 9000000;
   const LIMITS = Object.freeze({
     notes: 5000, folders: 200, folderName: 60, title: 200, body: 200000,
     checklistItems: 500, checklistText: 500, tagsPerNote: 20, tag: 40,
-    importBytes: 30000000, trashDays: 30
+    importBytes: MAX_BACKUP_BYTES, maxBackupChars: MAX_BACKUP_CHARS,
+    maxBackupBytes: MAX_BACKUP_BYTES,
+    persistedChars: MAX_PERSISTED_CHARS, trashDays: 30
   });
+  /* True when a serialized payload is small enough to attempt storing. */
+  function persistedSizeOk(text) {
+    return typeof text === "string" && text.length <= MAX_PERSISTED_CHARS;
+  }
+  /* Classify a storage write failure so the UI can say "storage full"
+     instead of a generic failure. Quota errors differ by engine. */
+  function classifyStorageError(e) {
+    const name = String((e && e.name) || "");
+    const code = e && e.code;
+    const msg = String((e && e.message) || e || "");
+    if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+        code === 22 || code === 1014 || /quota/i.test(msg)) return "quota";
+    return "failed";
+  }
   /* Note colors stay inside the FORGE family: glossy black, gold, vivid red
      and their deep shades. Ids are whitelisted; imports cannot inject CSS. */
   const COLORS = Object.freeze([
@@ -148,8 +211,11 @@
       folderId: (typeof raw.folderId === "string" && folderIds && folderIds.has(raw.folderId))
         ? raw.folderId : "",
       tags: normalizeTags(raw.tags),
-      pinned: bool(raw.pinned) && !trashed,
-      archived: bool(raw.archived) && !trashed,
+      /* Pinned/archived survive a trip through trash: restoring a note
+         must bring back the state it had when it was deleted. Views
+         already exclude trashed notes, so keeping the flags is safe. */
+      pinned: bool(raw.pinned),
+      archived: bool(raw.archived),
       trashed,
       trashedAt: trashed ? clampTs(raw.trashedAt, now) : 0,
       createdAt,
@@ -197,8 +263,12 @@
   function newFolder(name, color) {
     return normalizeFolder({ id: uid("folder"), name, color, createdAt: Date.now() });
   }
+  /* A note the user tagged, coloured, or filed is not empty even with no
+     text: closing the editor must not silently delete that intent. */
   const isEmptyNote = (n) => !!n && !n.title.trim() && !n.body.trim() &&
-    !n.checklist.some((i) => i.text.trim());
+    !n.checklist.some((i) => i.text.trim()) &&
+    !(n.tags && n.tags.length) && !n.folderId &&
+    (!n.color || n.color === "onyx");
 
   /* ---------- Filtering, sorting, search ---------- */
   function visibleNotes(state, view, folderId, tag) {
@@ -224,10 +294,26 @@
     return list.slice().sort((a, b) =>
       (Number(b.pinned) - Number(a.pinned)) || by(a, b));
   }
+  const MAX_SEARCH_TOKENS = 12;
+  /* A leading # scopes a token to tags only (guide promise); plain tokens
+     search title, tags, checklist, and body. Tokens past the cap are
+     reported via `truncated` so the UI can say so instead of silently
+     ignoring part of the query. */
+  function parseSearchQuery(query) {
+    const raw = normalizeDigits(String(query || "").slice(0, 1000)).toLowerCase()
+      .split(/\s+/).filter(Boolean);
+    const tokens = [];
+    for (const part of raw) {
+      const tag = part.startsWith("#");
+      const text = (tag ? part.slice(1) : part).slice(0, 200);
+      if (text) tokens.push({ text, tag });
+    }
+    return { tokens: tokens.slice(0, MAX_SEARCH_TOKENS),
+      total: tokens.length, truncated: tokens.length > MAX_SEARCH_TOKENS,
+      maxTokens: MAX_SEARCH_TOKENS };
+  }
   function searchTokens(query) {
-    return normalizeDigits(String(query || "").slice(0, 1000)).toLowerCase()
-      .split(/\s+/).map((t) => t.replace(/^#/, "").slice(0, 200))
-      .filter(Boolean).slice(0, 12);
+    return parseSearchQuery(query).tokens.map((t) => t.text);
   }
   /* Lowercase title/body are the expensive part of search at 5000 notes;
      cache them per note object, validated by string identity, so repeated
@@ -251,7 +337,7 @@
   }
   /* Ranked AND search over title, tags, body, and checklist text. */
   function searchNotes(notes, query) {
-    const tokens = searchTokens(query);
+    const tokens = parseSearchQuery(query).tokens;
     if (!tokens.length) return notes.slice();
     const scored = [];
     for (const n of notes) {
@@ -262,10 +348,16 @@
       const checks = cached.checksLower;
       let score = 0; let ok = true;
       for (const t of tokens) {
-        if (title.includes(t)) score += title.startsWith(t) ? 12 : 8;
-        else if (tags.includes(t)) score += 6;
-        else if (checks.includes(t)) score += 3;
-        else if (body.includes(t)) score += 2;
+        if (t.tag) {
+          /* #tag matches tags only, never title/body/checklist text. */
+          if (n.tags.some((x) => { const xl = x.toLowerCase();
+            return xl === t.text || xl.startsWith(t.text); })) score += 6;
+          else { ok = false; break; }
+        }
+        else if (title.includes(t.text)) score += title.startsWith(t.text) ? 12 : 8;
+        else if (tags.includes(t.text)) score += 6;
+        else if (checks.includes(t.text)) score += 3;
+        else if (body.includes(t.text)) score += 2;
         else { ok = false; break; }
       }
       if (ok) scored.push({ n, score: score + (n.pinned ? 1 : 0) });
@@ -489,7 +581,7 @@
       typeof raw.iv === "string" && raw.iv.length >= 12 &&
       raw.iv.length <= 32 && B64.test(raw.iv) &&
       typeof raw.data === "string" && raw.data.length >= 16 &&
-      raw.data.length <= LIMITS.importBytes && B64.test(raw.data) &&
+      raw.data.length <= MAX_BACKUP_CHARS && B64.test(raw.data) &&
       (raw.iterations === undefined ||
         (Number.isFinite(raw.iterations) && raw.iterations >= 100000 &&
          raw.iterations <= 1000000)));
@@ -528,7 +620,7 @@
       exportedAt: new Date().toISOString(), folders: s.folders, notes: s.notes }, null, 2);
   }
   function parseImport(text) {
-    if (typeof text !== "string" || text.length > LIMITS.importBytes)
+    if (typeof text !== "string" || text.length > MAX_BACKUP_CHARS)
       return { ok: false, error: "That backup file is too large." };
     let json;
     try { json = JSON.parse(text); } catch { return { ok: false, error: "That file is not a valid NoteForge backup." }; }
@@ -541,32 +633,67 @@
         error: "That backup was made by a different NoteForge version." };
     /* Settings, lock, support, and any other top-level fields are ignored. */
     const state = normalizeState({ notes: json.notes, folders: json.folders });
+    /* Imported trash gets a fresh retention clock: an old backup must
+       not have its trashed notes purged the moment it is restored. */
+    const now = Date.now();
+    for (const n of state.notes) if (n.trashed) n.trashedAt = now;
+    /* Count everything normalization dropped, truncated, or unfiled so
+       the import UI can report it instead of silently losing data. */
+    const rawFolders = Array.isArray(json.folders) ? json.folders : [];
+    const keptFolderIds = new Set(rawFolders.slice(0, LIMITS.folders)
+      .filter((f) => f && typeof f === "object" &&
+        typeof f.name === "string" && f.name.trim() &&
+        typeof f.id === "string" && SAFE_ID.test(f.id)).map((f) => f.id));
+    let truncatedNotes = 0, unfiledNotes = 0;
+    for (const raw of json.notes.slice(0, LIMITS.notes)) {
+      if (!raw || typeof raw !== "object") continue;
+      if ((typeof raw.title === "string" && raw.title.length > LIMITS.title) ||
+          (typeof raw.body === "string" && raw.body.length > LIMITS.body) ||
+          (Array.isArray(raw.checklist) &&
+            raw.checklist.length > LIMITS.checklistItems) ||
+          (Array.isArray(raw.tags) && raw.tags.length > LIMITS.tagsPerNote))
+        truncatedNotes++;
+      if (typeof raw.folderId === "string" && raw.folderId &&
+          !keptFolderIds.has(raw.folderId)) unfiledNotes++;
+    }
     return { ok: true, state,
       summary: { notes: state.notes.length, folders: state.folders.length,
-        checklistItems: state.notes.reduce((n, x) => n + x.checklist.length, 0) } };
+        checklistItems: state.notes.reduce((n, x) => n + x.checklist.length, 0),
+        droppedNotes: json.notes.length - state.notes.length,
+        droppedFolders: rawFolders.length - state.folders.length,
+        truncatedNotes, unfiledNotes } };
   }
   /* Merge imported notes/folders with fresh ids so nothing on this phone is
      overwritten or redirected by ids chosen in the backup file. */
   function mergeImport(current, imported) {
     const state = normalizeState(current);
     const folderMap = new Map();
+    let droppedFolders = 0, reusedFolders = 0;
     for (const f of imported.folders) {
       const existing = state.folders.find((x) =>
         x.name.toLowerCase() === f.name.toLowerCase());
-      if (existing) { folderMap.set(f.id, existing.id); continue; }
-      if (state.folders.length >= LIMITS.folders) { folderMap.set(f.id, ""); continue; }
+      if (existing) { folderMap.set(f.id, existing.id); reusedFolders++; continue; }
+      if (state.folders.length >= LIMITS.folders) {
+        folderMap.set(f.id, ""); droppedFolders++; continue;
+      }
       const copy = Object.assign({}, f, { id: uid("folder") });
       state.folders.push(copy); folderMap.set(f.id, copy.id);
     }
-    let added = 0;
+    let added = 0, unfiledNotes = 0;
+    const now = Date.now();
     for (const n of imported.notes) {
       if (state.notes.length >= LIMITS.notes) break;
-      state.notes.push(Object.assign({}, n, { id: uid("note"),
-        folderId: folderMap.get(n.folderId) || "",
+      const folderId = folderMap.get(n.folderId) || "";
+      if (n.folderId && !folderId) unfiledNotes++;
+      state.notes.push(Object.assign({}, n, { id: uid("note"), folderId,
+        /* Fresh trash clock on import, same as replace (see parseImport). */
+        trashedAt: n.trashed ? now : 0,
         checklist: n.checklist.map((i) => Object.assign({}, i, { id: uid("item") })) }));
       added++;
     }
-    return { state: normalizeState(state), added };
+    return { state: normalizeState(state), added,
+      droppedNotes: imported.notes.length - added,
+      droppedFolders, reusedFolders, unfiledNotes };
   }
   function noteToMarkdown(note, folderName) {
     const lines = ["# " + (singleLine(note.title, LIMITS.title).trim() || "Untitled note"), "",
@@ -591,14 +718,152 @@
       notes.map((n) => noteToMarkdown(n, names.get(n.folderId) || "")).join("\n---\n\n");
   }
 
-  return { VERSION, LIMITS, COLORS, COLOR_IDS, SORTS, VIEWS, SUPPORT_CONFIG, FEATURES,
+
+  /* Save a text file through the real platform path and report what
+     actually happened. Android WebView has no blob-download handling, so
+     a[download] there silently saves nothing: never use it when a native
+     shell is present without a save bridge, and never toast success
+     before the native save/share/download really completed.
+     Result: {ok, cancelled, busy, unconfirmed, reason}. */
+  let nativeSavePending = null;
+  let nativeSaveSeq = 0;
+  let capacitorSaveBusy = false;
+  let capacitorExportSeq = 0;
+  function saveTextFile(env, name, mime, text) {
+    env = env || {};
+    const win = env.window || {};
+    if (typeof text !== "string") return Promise.resolve({ ok: false, reason: "failed" });
+    /* Shared backup cap on every path (native, Capacitor, browser):
+       never write a file NoteForge itself would refuse to import. */
+    if (text.length > MAX_BACKUP_CHARS)
+      return Promise.resolve({ ok: false, reason: "too-large" });
+    let bridge = null, bridgeKind = null;
+    if (win.ArjoNativeSave && typeof win.ArjoNativeSave.saveText === "function") { bridge = win.ArjoNativeSave; bridgeKind = "saveText"; }
+    else if (win.NoteForgeNative && typeof win.NoteForgeNative.saveText === "function") { bridge = win.NoteForgeNative; bridgeKind = "saveText"; }
+
+    if (bridge) {
+      if (nativeSavePending || capacitorSaveBusy) return Promise.resolve({ ok: false, busy: true, reason: "busy" });
+      return new Promise((resolve) => {
+        /* Identity-checked settle: a late callback from an earlier save
+           must never settle a later save as saved. A generous timeout
+           keeps a lost native callback from wedging every later export
+           as "busy" forever; the picker may legitimately stay open. */
+        let timer = null;
+        /* Per-save token echoed by the Android shell: after a timeout a
+           late native callback carries the old token and must never
+           settle a later save. Settling also nulls the global handler
+           (when it is still this save's), so a late callback with no
+           later save running is a no-op in the shell. */
+        const token = "nf" + (++nativeSaveSeq).toString(36) + "-" +
+          Date.now().toString(36);
+        const settle = (result) => {
+          if (nativeSavePending !== settle) return;
+          nativeSavePending = null;
+          if (win.__noteforgeSaved === handler) win.__noteforgeSaved = null;
+          if (timer !== null) {
+            try { (env.clearTimeout || clearTimeout)(timer); } catch (e) { /* noop */ }
+            timer = null;
+          }
+          resolve(result);
+        };
+        nativeSavePending = settle;
+        timer = (env.setTimeout || setTimeout)(
+          () => settle({ ok: false, reason: "timeout" }), 300000);
+        /* Native outcome is explicit: "ok" | "cancelled" | "failed" |
+           "too-large". Booleans from older shells still map honestly:
+           true = saved, false = cancelled (the old shell could not
+           distinguish, and the new shell never sends booleans). */
+        const handler = (outcome, outcomeToken) => {
+          if (outcomeToken !== undefined && outcomeToken !== token) return;
+          if (outcome === true || outcome === "ok")
+            settle({ ok: true, reason: "native" });
+          else if (outcome === "too-large")
+            settle({ ok: false, reason: "too-large" });
+          else if (outcome === "failed")
+            settle({ ok: false, reason: "failed" });
+          else settle({ ok: false, cancelled: true, reason: "cancelled" });
+        };
+        win.__noteforgeSaved = handler;
+        try {
+          const r = bridgeKind === "exportBackup"
+            ? bridge.exportBackup(name, text, token)
+            : bridge.saveText(name, mime, text, token);
+          if (r && typeof r.then === "function") r.then((v) => {
+            if (v && (v.canceled || v.cancelled)) settle({ ok: false, cancelled: true, reason: "cancelled" });
+            else if (v && v.ok === false) settle({ ok: false, reason: "failed" });
+            else settle({ ok: true, reason: "native" });
+          }, () => settle({ ok: false, reason: "failed" }));
+          else if (r === false) settle({ ok: false, reason: "failed" });
+          else if (r && typeof r === "object" && (r.canceled || r.cancelled))
+            settle({ ok: false, cancelled: true, reason: "cancelled" });
+          else if (r && typeof r === "object" && r.ok === false)
+            settle({ ok: false, reason: "failed" });
+          else if (r && typeof r === "object" && r.ok === true)
+            settle({ ok: true, reason: "native" });
+          /* Otherwise callback-driven: wait, never guess the outcome. */
+        } catch (e) { settle({ ok: false, reason: "failed" }); }
+      });
+    }
+    const plugins = win.Capacitor && win.Capacitor.Plugins;
+    if (plugins && plugins.Filesystem && plugins.Share) {
+      if (capacitorSaveBusy || nativeSavePending) return Promise.resolve({ ok: false, busy: true, reason: "busy" });
+      capacitorSaveBusy = true;
+      const fs = plugins.Filesystem, share = plugins.Share;
+      let uri = null, written = false;
+      const unique = Date.now().toString(36) + "-" + (++capacitorExportSeq).toString(36) +
+        "-" + Math.random().toString(36).slice(2, 8);
+      const cacheName = /\.[^.]+$/.test(name)
+        ? name.replace(/\.[^.]+$/, "-" + unique + "$&") : name + "-" + unique;
+      const cleanupNow = () => (!written || !fs.deleteFile)
+        ? Promise.resolve()
+        : Promise.resolve(fs.deleteFile({ path: cacheName, directory: "CACHE" })).catch(() => {});
+      /* Recipient may read the URI lazily and Android can report cancel
+         after a target was picked: keep the CACHE copy for a grace
+         period after success/cancel, delete at once only on failure. */
+      const cleanupLater = () => { (env.setTimeout || setTimeout)(() => cleanupNow(), 60000); };
+      const finish = (result) => { capacitorSaveBusy = false; return result; };
+      return Promise.resolve()
+        .then(() => fs.writeFile({ path: cacheName, data: text, directory: "CACHE", encoding: "utf8" }))
+        .then((w) => {
+          written = true; uri = w && w.uri;
+          if (!uri) throw new Error("no uri");
+          return share.share({ title: name, dialogTitle: "Save " + name, files: [uri] });
+        })
+        .then(() => { cleanupLater(); return finish({ ok: true, reason: "share" }); })
+        .catch((e) => {
+          const cancelled = /cancel|abort/i.test(String((e && (e.message || e.code)) || e || ""));
+          if (cancelled) { cleanupLater(); return finish({ ok: false, cancelled: true, unconfirmed: true, reason: "cancelled" }); }
+          return cleanupNow().then(() => finish({ ok: false, reason: "failed" }));
+        });
+    }
+    if (win.NoteForgeNative || win.ArjNative || win.ArjoNativeSave || win.Capacitor) {
+      /* Native shell without a working save path: a blob download would
+         save nothing, so fail honestly instead of faking success. */
+      return Promise.resolve({ ok: false, reason: "no-native-save" });
+    }
+    try {
+      const blob = new env.Blob([text], { type: mime + ";charset=utf-8" });
+      const url = env.URL.createObjectURL(blob);
+      const a = env.document.createElement("a");
+      a.href = url; a.download = name;
+      env.document.body.appendChild(a); a.click(); a.remove();
+      (env.setTimeout || setTimeout)(() => env.URL.revokeObjectURL(url), 4000);
+      return Promise.resolve({ ok: true, reason: "download" });
+    } catch (e) { return Promise.resolve({ ok: false, reason: "failed" }); }
+  }
+
+  return { VERSION, LIMITS, MAX_BACKUP_CHARS, MAX_BACKUP_BYTES,
+    utf8ByteLength, autoLockDue, MAX_PERSISTED_CHARS,
+    MAX_SEARCH_TOKENS, persistedSizeOk, classifyStorageError,
+    COLORS, COLOR_IDS, SORTS, VIEWS, SUPPORT_CONFIG, FEATURES,
     canUse, licenseKeyFormatOk, uid, normalizeDigits, formatDate, formatTime,
     normalizeTag, normalizeTags, normalizeChecklist, normalizeFolder, normalizeNote,
     normalizeSettings, normalizeState, defaultState, newNote, newFolder, isEmptyNote,
-    visibleNotes, sortNotes, searchTokens, searchNotes, allTags, folderCounts,
+    visibleNotes, sortNotes, searchTokens, parseSearchQuery, searchNotes,
+    allTags, folderCounts,
     purgeTrash, checklistProgress, wordCount, previewText,
     escapeHtml, renderMarkdown, applyFormat,
     LOCK_ITERATIONS, validateLockSecret, createLockEnvelope, encryptWithKey,
     isLockEnvelope, normalizeLockEnvelope, unlockEnvelope,
-    exportState, parseImport, mergeImport, noteToMarkdown, allNotesMarkdown };
+    exportState, parseImport, mergeImport, noteToMarkdown, allNotesMarkdown, saveTextFile };
 });
