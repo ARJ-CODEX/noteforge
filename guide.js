@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   root.NoteForgeGuide = [
-    { title: "Download", body: ["Current version: 1.0.2 (2026-12-24)", "Official downloads: GitHub Releases: https://github.com/ARJ-CODEX/noteforge/releases (tag v1.0.2)", "Version 1.0.2 is a native Android release by A.R.J. Download NoteForge-1.0.2-android.apk from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.", "Verify before installing", "Download only from the official GitHub Releases page above. Verify the SHA-256 checksum of every downloaded asset against SHA256SUMS published with this release before installing; checksum verification does not replace code signing. No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete. See CHANGELOG.md for version history and update notes. Back up or export your data before updating when the app provides an export option."] },
+    { title: "Download", body: ["Current version: 1.0.3 (2026-12-26)", "Official downloads: GitHub Releases: https://github.com/ARJ-CODEX/noteforge/releases (tag v1.0.3)", "Version 1.0.3 is a native Android release by A.R.J. Download NoteForge-1.0.3-android.apk from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.", "Verify before installing", "Download only from the official GitHub Releases page above. Verify the SHA-256 checksum of every downloaded asset against SHA256SUMS published with this release before installing; checksum verification does not replace code signing. No Pro checkout is configured in this release, and no payment is taken in the app. To support A.R.J, use the coffee icon in the app, which opens the official donate page: https://arj-donate.pages.dev. The free version is complete. See CHANGELOG.md for version history and update notes. Back up or export your data before updating when the app provides an export option."] },
     { title: "Start in one minute", body: [
       "Tap + New note, write a title and your text. NoteForge saves automatically on this phone; there is no account and no sign-up.",
       "Tap the checklist button in the editor to add tickable items, or use the formatting bar for headings, bold, lists, and quotes.",
@@ -37,7 +37,7 @@
       "There is no recovery if you forget the PIN or password; the only option is erasing the locked data. Export a backup first if you want a separate copy." ] },
     { title: "Your data stays here", body: [
       "NoteForge has no account, no ads, no tracking, and no network permission. Your notes never leave this phone unless you export a file yourself.",
-      "NoteForge is by A.R.J. The project home is github.com/ARJ-CODEX. Pro and sponsor options are planned; nothing is sold inside this version and no payment details are collected." ] },
+      "NoteForge is by A.R.J. A Pro tier is planned; no Pro checkout is configured yet, nothing is sold inside this version, and no payment details are collected. To support A.R.J, tap the coffee icon — it opens the official donate page." ] },
     { title: "Troubleshooting", body: [
       "A note is missing: check Archive and Trash in the menu, and clear the search box. Notes in Trash older than 30 days are removed permanently.",
       "Import failed: the file must be a NoteForge backup exported from Settings. Very large files over the backup size limit are refused.",

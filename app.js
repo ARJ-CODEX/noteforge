@@ -862,11 +862,11 @@
       "<p><strong>NoteForge</strong> by <strong>A.R.J</strong> — fast, private notes " +
       "for Android. No account, no ads, no tracking, and no network permission: " +
       "your notes never leave this phone unless you export them.</p>" +
-      "<p>Project home: github.com/ARJ-CODEX</p>" +
       '<h3 class="sheet-subtitle">NoteForge Pro &amp; sponsor</h3>' +
-      "<p>Everything in this version is free. A Pro tier and sponsor options are " +
-      "planned for a future release; nothing is sold here yet, no payment details " +
-      "are collected, and no feature is locked behind a paywall today.</p>" +
+      "<p>Everything in this version is free. A Pro tier is planned for a future " +
+      "release; no Pro checkout is configured yet, nothing is sold here, no payment " +
+      "details are collected, and no feature is locked behind a paywall today. " +
+      "To support A.R.J, tap the coffee icon — it opens the official donate page.</p>" +
       '<label class="field"><span>License key (activation arrives with Pro)</span>' +
       '<input id="licenseKey" lang="en" dir="ltr" placeholder="NF-XXXX-XXXX-XXXX-XXXX" autocomplete="off"></label>' +
       '<p class="status-line" id="licenseStatus"></p>' +

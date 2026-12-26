@@ -9,17 +9,17 @@ never leave the phone unless you export a file yourself.
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.2 (2026-12-24)
+**Current version:** 1.0.3 (2026-12-26)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.2`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.3`)
 
-Version 1.0.2 is a native Android release by A.R.J. Download `NoteForge-1.0.2-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.3 is a native Android release by A.R.J. Download `NoteForge-1.0.3-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
 
 ### Verify before installing
 
 - Download only from the official GitHub Releases page above.
 - Verify the SHA-256 checksum of every downloaded asset against `SHA256SUMS` published with this release before installing or running it; checksum verification does not replace code signing.
-- No Pro checkout, sponsor link, crypto gateway, or wallet address is configured in this release, and no payment is taken in the app. The free version is complete.
+- No Pro checkout is configured in this release, and no payment is taken in the app. To support A.R.J, use the coffee icon in the app, which opens the official donate page: https://arj-donate.pages.dev. The free version is complete.
 - See [CHANGELOG.md](CHANGELOG.md) for version history and update notes. Back up or export your data before updating when the app provides an export option.
 <!-- download-status:end -->
 
@@ -43,14 +43,13 @@ Back inside NoteForge works immediately: it closes the open panel, sheet, or vie
 - Polished animated FORGE design (glossy black, gold, vivid red) with
   reduced-motion support and a clear hamburger-menu navigation drawer
 
-Everything in this version is free. A Pro tier and sponsor options are
-planned for a future release; nothing is sold in this version and no payment
-details are collected.
+Everything in this version is free. A Pro tier is planned for a future
+release; no Pro checkout is configured yet, nothing is sold in this version,
+and no payment details are collected. To support A.R.J, use the coffee icon in the app, which opens the official donate page: https://arj-donate.pages.dev.
 
 ## Platform
 
 Android only (APK). Minimum Android 7.0 (API 24), target Android 15 (API 35).
-Project home: https://github.com/ARJ-CODEX/noteforge
 
 ## Development
 

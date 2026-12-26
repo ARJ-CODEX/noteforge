@@ -89,9 +89,10 @@
   const COLOR_IDS = COLORS.map((c) => c.id);
   const SORTS = Object.freeze(["updated", "created", "title"]);
   const VIEWS = Object.freeze(["all", "pinned", "archive", "trash"]);
-  /* Pro/sponsor architecture only. No checkout, wallet, or license server is
+  /* Pro architecture only; sponsorUrl is the official donate page. No checkout
+     or license server is
      configured; nothing here may be filled in by an imported backup. */
-  const SUPPORT_CONFIG = Object.freeze({ checkoutUrl: "", sponsorUrl: "",
+  const SUPPORT_CONFIG = Object.freeze({ checkoutUrl: "", sponsorUrl: "https://arj-donate.pages.dev",
     crypto: Object.freeze({ enabled: false, provider: "", wallets: Object.freeze([]) }) });
   const FEATURES = Object.freeze([
     { id: "notes", tier: "free", label: "Notes, checklists, and Markdown formatting" },

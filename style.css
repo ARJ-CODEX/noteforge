@@ -100,7 +100,7 @@ button{cursor:pointer}
 .empty h2{margin:0 0 6px;font-size:20px;overflow-wrap:anywhere}
 .empty p{margin:0 auto 18px;color:var(--muted);max-width:340px;overflow-wrap:anywhere}
 @keyframes floaty{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-8px) rotate(1.2deg)}}
-#fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));
+#fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 78px);
   z-index:30;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:999px;
   padding:15px 22px;font-size:16.5px;font-weight:700;color:#1c1302;
   background:linear-gradient(150deg,var(--gold2),var(--gold) 55%,#c9931c);
@@ -363,3 +363,38 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{
   color:inherit;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;
   -webkit-box-orient:vertical;overflow:hidden;min-height:44px}
 .show-more{grid-column:1/-1;min-height:48px}
+
+/* A.R.J links: GitHub, apps home, donate */
+.arj-links{display:flex;align-items:center;justify-content:center;gap:14px}
+.arj-links a{width:46px;height:46px;flex:none;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#f6d365;background:linear-gradient(160deg,#23232f,#101016);border:1px solid rgba(232,183,58,.55);box-shadow:0 8px 20px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,240,190,.28);transition:transform .18s var(--ease),border-color .18s}
+.arj-links a:hover{transform:translateY(-2px) scale(1.04);border-color:#e01e2b}
+.arj-links a:active{transform:scale(.93)}
+.arj-links svg{width:25px;height:25px;fill:currentColor}
+.arj-links img{width:100%;height:100%;object-fit:cover;display:block}
+.drawer-foot .arj-links{margin:14px 0 2px}
+.arj-footer{flex:0 0 auto;align-self:stretch;margin:0;padding:8px 12px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid rgba(232,183,58,.35);border-radius:0;background:var(--panel);box-shadow:none}
+@media(prefers-reduced-motion:reduce){.arj-links a{transition:none}}
+
+.arj-copy{margin:5px 0 0;text-align:center;color:var(--faint);font-size:11px;letter-spacing:.4px}
+
+/* A.R.J attached bottom bar (never a floating pill): full-width in-flow
+   strip, notes scroller ends above it,
+   so it can never cover cards/text at any scroll position. */
+html,body{height:100dvh}
+body{overflow:hidden}
+#app{height:100dvh;min-height:0}
+#main{height:100%;display:flex;flex-direction:column;padding:0 14px}
+#topbar,#toolbar,#filterBar{flex:none}
+#notes{flex:1;min-height:0;overflow-y:auto;align-content:start;padding-bottom:96px;scrollbar-width:thin}
+/* Negative side margins cancel #main padding: bar is edge-to-edge. */
+.arj-footer{position:static;transform:none;flex:none;align-self:stretch;margin:0 -14px}
+/* Drawer/sheet/editor/lock open: bar steps aside (strip height kept)
+   so no overlay ever covers the icons and they cover nothing. */
+body:has(#drawer.open) .arj-footer,body:has(#sheetRoot .sheet) .arj-footer,body:has(#editor:not([hidden])) .arj-footer,body:has(#lockOverlay:not([hidden])) .arj-footer{visibility:hidden}
+#fab{bottom:calc(114px + env(safe-area-inset-bottom))}
+#toast{bottom:calc(182px + env(safe-area-inset-bottom))}
+/* Drawer: nav scrolls, footer (with A.R.J links) pinned, never overlapping */
+#drawer{display:flex;flex-direction:column;overflow:hidden}
+#drawer .brand,#newNoteBtn{flex:none}
+.drawer-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.drawer-foot{flex:none;margin-top:14px}

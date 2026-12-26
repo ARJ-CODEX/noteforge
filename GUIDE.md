@@ -1,6 +1,6 @@
 # NoteForge User Guide
 
-**Current version:** 1.0.2 (2026-12-24) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.2`)
+**Current version:** 1.0.3 (2026-12-26) · **Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.3`)
 
 NoteForge is a fast, private notes app for Android by A.R.J. There is no
 account and no sign-up: your notes are stored only on your phone.
@@ -98,9 +98,9 @@ account and no sign-up: your notes are stored only on your phone.
 
 NoteForge has no account, no ads, no tracking, and no network permission.
 Your notes never leave this phone unless you export a file yourself.
-NoteForge is by A.R.J; the project home is github.com/ARJ-CODEX. Pro and
-sponsor options are planned; nothing is sold in this version and no payment
-details are collected.
+NoteForge is by A.R.J. A Pro tier is planned; no Pro checkout is configured
+yet, nothing is sold in this version, and no payment details are collected.
+To support A.R.J, tap the coffee icon — it opens the official donate page.
 
 ## Accessibility and comfort
 
