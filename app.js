@@ -859,7 +859,7 @@
   }
   function aboutSheet() {
     openSheet(sheetHead("About NoteForge") +
-      "<p><strong>NoteForge</strong> by <strong>A.R.J</strong> — fast, private notes " +
+      "<p><strong>NoteForge</strong> — fast, private notes " +
       "for Android. No account, no ads, no tracking, and no network permission: " +
       "your notes never leave this phone unless you export them.</p>" +
       '<h3 class="sheet-subtitle">NoteForge Pro &amp; sponsor</h3>' +

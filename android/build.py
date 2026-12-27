@@ -15,7 +15,7 @@ JAR = NB / "toolchain/android-sdk/platforms/android-35/android.jar"
 JDK = NB / "toolchain/jdk21"
 SIGN = ROOT / "native-signing"
 EXPECTED = "9aa27638b892a5b50a9501d4039a158b54abbb75e5b633234c76dacfa7e9afdc"
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 PKG = "com.arj.noteforge"
 import os
 env = dict(os.environ, JAVA_HOME=str(JDK),
@@ -113,7 +113,7 @@ def main():
     pkg_info = re.search(
         r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",
         badging).groups()
-    assert pkg_info == (PKG, "10003", VERSION), pkg_info
+    assert pkg_info == (PKG, "10004", VERSION), pkg_info
     final_dex = {c for c in dex_classes(dest)
                  if c.startswith("L" + PKG.replace(".", "/") + "/")}
     assert final_dex == expected, (final_dex, expected)
@@ -128,8 +128,8 @@ def main():
 
     notes = out_dir / "RELEASE_NOTES.md"
     notes.write_text(
-        "# NoteForge 1.0.3 for Android\n\n"
-        "Fast, private notes by A.R.J. No account, no ads, no tracking, "
+        "# NoteForge 1.0.4 for Android\n\n"
+        "Fast, private notes. No account, no ads, no tracking, "
         "and no network permission: notes stay on the phone.\n\n"
         "- Notes with autosave, Markdown formatting toolbar and preview, "
         "and tickable checklists with progress.\n"
@@ -149,6 +149,8 @@ def main():
         "- Back law: Back on the main screen asks Stay/Exit; unsaved edits ask "
         "Discard/Keep editing instead of being lost silently.\n"
         "- Hardening: byte-consistent backup limits, quota-aware saves with rollback, imports queued behind the app lock, honest export outcomes, and build-time asset verification.\n"
+        "- Removed the standalone credit text from the app "
+        "interface; the © A.R.J line under the A.R.J link icons remains.\n"
         "- A.R.J link icons: GitHub, apps home "
         "(https://arj-apps.pages.dev), and coffee donate "
         "(https://arj-donate.pages.dev) circular icons with the updated "

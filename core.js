@@ -698,7 +698,7 @@
   }
   function noteToMarkdown(note, folderName) {
     const lines = ["# " + (singleLine(note.title, LIMITS.title).trim() || "Untitled note"), "",
-      "Exported from NoteForge by A.R.J · " + formatDate(note.updatedAt) +
+      "Exported from NoteForge · " + formatDate(note.updatedAt) +
       (folderName ? " · Folder: " + singleLine(folderName, LIMITS.folderName) : "") +
       (note.tags.length ? " · Tags: " + note.tags.map((t) => "#" + t).join(" ") : ""), ""];
     if (note.body.trim()) lines.push(note.body.trim(), "");
@@ -714,7 +714,7 @@
   function allNotesMarkdown(state) {
     const names = new Map(state.folders.map((f) => [f.id, f.name]));
     const notes = sortNotes(state.notes.filter((n) => !n.trashed), "updated");
-    return "# NoteForge notes\n\nExported from NoteForge by A.R.J · " +
+    return "# NoteForge notes\n\nExported from NoteForge · " +
       formatDate(Date.now()) + " · " + notes.length + " notes\n\n---\n\n" +
       notes.map((n) => noteToMarkdown(n, names.get(n.folderId) || "")).join("\n---\n\n");
   }

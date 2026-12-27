@@ -1,6 +1,6 @@
 # NoteForge
 
-Fast, private notes for Android, by A.R.J.
+Fast, private notes for Android.
 
 NoteForge is a local-first notes app under the FORGE brand. There is no
 account, no advertising, no tracking, and no network permission: your notes
@@ -9,11 +9,11 @@ never leave the phone unless you export a file yourself.
 <!-- download-status:start -->
 ## Download
 
-**Current version:** 1.0.3 (2026-12-26)
+**Current version:** 1.0.4 (2026-12-27)
 
-**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.3`)
+**Official downloads:** [GitHub Releases](https://github.com/ARJ-CODEX/noteforge/releases) (tag `v1.0.4`)
 
-Version 1.0.3 is a native Android release by A.R.J. Download `NoteForge-1.0.3-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
+Version 1.0.4 is a native Android release. Download `NoteForge-1.0.4-android.apk` from the official GitHub Releases page above; it is signed with the A.R.J Android release key. There is no Web/PWA release.
 
 ### Verify before installing
 
